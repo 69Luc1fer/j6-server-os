@@ -1,0 +1,10 @@
+[Unit]
+Description=Isolated ARIA forced-command SSH
+DefaultDependencies=no
+[Service]
+Type=simple
+RuntimeDirectory=sshd
+ExecStart=/usr/sbin/sshd -D -e -f /etc/ssh/sshd_config.aria
+Restart=no
+StandardOutput=null
+StandardError=null

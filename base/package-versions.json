@@ -1,0 +1,572 @@
+[
+  {
+    "name": "acl-libs",
+    "version": "2.3.2-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "agetty",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "alpine-baselayout",
+    "version": "3.7.2-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "alpine-baselayout-data",
+    "version": "3.7.2-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "alpine-keys",
+    "version": "2.6-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "alpine-release",
+    "version": "3.24.4-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "apk-tools",
+    "version": "3.0.12-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "audit-libs",
+    "version": "4.1.2-r6",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "busybox",
+    "version": "1.37.0-r32",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "busybox-binsh",
+    "version": "1.37.0-r32",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "ca-certificates-bundle",
+    "version": "20261020-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "cracklib",
+    "version": "2.10.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "cracklib-words",
+    "version": "2.10.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "cryptsetup-libs",
+    "version": "2.8.6-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "dbus",
+    "version": "99991.16.2-r1",
+    "arch": "aarch64",
+    "repository": "systemd"
+  },
+  {
+    "name": "dbus-daemon-launch-helper",
+    "version": "99991.16.2-r1",
+    "arch": "aarch64",
+    "repository": "systemd"
+  },
+  {
+    "name": "dbus-libs",
+    "version": "99991.16.2-r1",
+    "arch": "aarch64",
+    "repository": "systemd"
+  },
+  {
+    "name": "dbus-systemd",
+    "version": "99991.16.2-r1",
+    "arch": "aarch64",
+    "repository": "systemd"
+  },
+  {
+    "name": "device-mapper",
+    "version": "2.03.35-r3",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "device-mapper-libs",
+    "version": "2.03.35-r3",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "device-mapper-udev",
+    "version": "2.03.35-r3",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "json-c",
+    "version": "0.18-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "kmod-libs",
+    "version": "34.2-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libapk",
+    "version": "3.0.12-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libapparmor",
+    "version": "4.1.7-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libarchive",
+    "version": "3.8.11-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libblkid",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libbpf",
+    "version": "1.7.0-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libbsd",
+    "version": "0.12.2-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libbz2",
+    "version": "1.0.8-r6",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libcap-ng",
+    "version": "0.8.5-r2",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libcap2",
+    "version": "2.78-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libcbor",
+    "version": "0.13.0-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libcrypto3",
+    "version": "3.5.10-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libdw",
+    "version": "0.195-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libeconf",
+    "version": "0.8.3-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libelf",
+    "version": "0.195-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libexpat",
+    "version": "2.11.0-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libfdisk",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libffi",
+    "version": "3.8.3-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libfido2",
+    "version": "1.16.0-r4",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libfido2-udev",
+    "version": "1.16.0-r4",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libgcrypt",
+    "version": "1.12.2-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libgpg-error",
+    "version": "1.61-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libidn2",
+    "version": "2.3.8-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "liblastlog2",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libmd",
+    "version": "1.2.0-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libmount",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libpwquality",
+    "version": "1.4.5-r6",
+    "arch": "aarch64",
+    "repository": "community"
+  },
+  {
+    "name": "libqrencode",
+    "version": "4.1.1-r3",
+    "arch": "aarch64",
+    "repository": "community"
+  },
+  {
+    "name": "libseccomp",
+    "version": "2.6.2-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libsmartcols",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libssl3",
+    "version": "3.5.10-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libtasn1",
+    "version": "4.21.0-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libucontext",
+    "version": "1.5.1-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libunistring",
+    "version": "1.4.2-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libuuid",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libxkbcommon",
+    "version": "1.13.1-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "libxml2",
+    "version": "2.13.9-r5",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "linux-pam",
+    "version": "1.7.1-r2",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "linux-pam-systemd",
+    "version": "1.7.1-r2",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "lz4-libs",
+    "version": "1.10.0-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "mount",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "musl",
+    "version": "1.2.6-r3",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "musl-fts",
+    "version": "1.2.7-r7",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "musl-utils",
+    "version": "1.2.6-r3",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "openssh-keygen",
+    "version": "10.3_p1-r2",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "openssh-server",
+    "version": "10.3_p1-r2",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "openssh-server-common",
+    "version": "10.3_p1-r2",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "p11-kit",
+    "version": "0.26.2-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "pcre2",
+    "version": "10.49-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "runuser",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "scanelf",
+    "version": "1.3.9-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "shadow",
+    "version": "4.20.4-r0",
+    "arch": "aarch64",
+    "repository": "community"
+  },
+  {
+    "name": "skalibs-libs",
+    "version": "2.15.0.0-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "sqlite-libs",
+    "version": "3.54.1-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "ssl_client",
+    "version": "1.37.0-r32",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "systemd",
+    "version": "261-r0",
+    "arch": "aarch64",
+    "repository": "systemd"
+  },
+  {
+    "name": "systemd-boot",
+    "version": "260.2-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "systemd-journald",
+    "version": "261-r0",
+    "arch": "aarch64",
+    "repository": "systemd"
+  },
+  {
+    "name": "systemd-libs",
+    "version": "261-r0",
+    "arch": "aarch64",
+    "repository": "systemd"
+  },
+  {
+    "name": "systemd-logind",
+    "version": "261-r0",
+    "arch": "aarch64",
+    "repository": "systemd"
+  },
+  {
+    "name": "systemd-udevd",
+    "version": "261-r0",
+    "arch": "aarch64",
+    "repository": "systemd"
+  },
+  {
+    "name": "tpm2-tss-esys",
+    "version": "4.1.2-r0",
+    "arch": "aarch64",
+    "repository": "community"
+  },
+  {
+    "name": "tpm2-tss-mu",
+    "version": "4.1.2-r0",
+    "arch": "aarch64",
+    "repository": "community"
+  },
+  {
+    "name": "tpm2-tss-rc",
+    "version": "4.1.2-r0",
+    "arch": "aarch64",
+    "repository": "community"
+  },
+  {
+    "name": "tpm2-tss-sys",
+    "version": "4.1.2-r0",
+    "arch": "aarch64",
+    "repository": "community"
+  },
+  {
+    "name": "tpm2-tss-tcti-device",
+    "version": "4.1.2-r0",
+    "arch": "aarch64",
+    "repository": "community"
+  },
+  {
+    "name": "umount",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "util-linux-login",
+    "version": "2.42.3-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "utmps-libs",
+    "version": "0.1.3.3-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "xkeyboard-config",
+    "version": "99992.47-r0",
+    "arch": "aarch64",
+    "repository": "nura"
+  },
+  {
+    "name": "xz-libs",
+    "version": "5.8.5-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "zlib",
+    "version": "1.4-r0",
+    "arch": "aarch64",
+    "repository": "main"
+  },
+  {
+    "name": "zstd-libs",
+    "version": "1.6.0-r1",
+    "arch": "aarch64",
+    "repository": "main"
+  }
+]

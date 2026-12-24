@@ -1,0 +1,26 @@
+# Source-only. Do not add generated artifacts, keys, caches or test output.
+*.img
+*.dtb
+*.bin
+*.zst
+*.tar
+*.gz
+*.apk
+*.elf
+*.key
+*.pem
+*.log
+*.jsonl
+*.pyc
+__pycache__/
+keys/
+artifacts/
+lab/
+build/
+work/
+rootfs/
+*.receipt.json
+.env
+.env.*
+known_hosts
+known-hosts

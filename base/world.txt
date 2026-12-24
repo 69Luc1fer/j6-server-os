@@ -1,0 +1,17 @@
+alpine-baselayout
+alpine-release
+alpine-keys
+busybox
+busybox-binsh
+musl-utils
+apk-tools
+systemd
+systemd-journald
+systemd-udevd
+openssh-server
+openssh-keygen
+systemd-boot
+mount
+umount
+agetty
+util-linux-login

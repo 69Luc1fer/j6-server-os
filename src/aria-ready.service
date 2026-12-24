@@ -1,0 +1,8 @@
+[Unit]
+Description=ARIA root-owned target evidence
+DefaultDependencies=no
+After=aria-ram.target
+[Service]
+Type=oneshot
+ExecStart=/bin/busybox sh -c '/usr/bin/systemctl is-active aria-ram.target > /aria-control/target && /bin/busybox chmod 644 /aria-control/target'
+RemainAfterExit=yes

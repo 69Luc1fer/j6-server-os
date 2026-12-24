@@ -1,0 +1,124 @@
+#!/bin/sh
+# Access-only RAM rescue. No source disks, no production credentials.
+set -eu
+export PATH=/aria-bin:/bin:/usr/bin:/usr/sbin:/sbin
+umask 077
+chmod 755 /
+say() { echo "ARIA_RESCUE: $*" >&2; }
+armed=0
+hold() { if [ "$armed" = 0 ]; then say "PREARM_FAILURE"; /bin/busybox reboot -f; exit 77; fi; say "HOLD: ${1:-unexpected failure}"; while :; do sleep 60; done; }
+trap 'hold failure' EXIT
+mount -t devtmpfs -o nosuid,noexec devtmpfs /dev
+mount -t proc -o nosuid,nodev,noexec proc /proc
+echo 5 > /proc/sys/kernel/panic
+[ "$(cat /proc/sys/kernel/panic)" = 5 ] || hold panic_policy_failed
+mount -t sysfs -o nosuid,nodev,noexec sysfs /sys
+[ "$(uname -r)" = 6.15.0-aria-rescue-storage-v2 ] || hold wrong_kernel
+compat="$(tr '\000' '\n' </proc/device-tree/compatible)"
+case "$compat" in
+    "samsung,j6lte
+samsung,exynos7870") profile=J6; secondary=130 ;;
+    linux,dummy-virt) profile=QEMU; secondary=75 ;;
+    *) hold unknown_board ;;
+esac
+# Start the fixed return deadline before devpts, USB, NCM, IP or sshd.
+# If the primary supervisor fails, a separate delayed userspace fallback remains.
+mkdir /aria-control || { say "RETURN_DIR_FAILED"; /bin/busybox reboot -f; hold return_dir_failed; }
+ /bin/busybox chown 0:1000 /aria-control
+chmod 0750 /aria-control
+if /bin/busybox mkfifo /aria-control/request; then
+    /bin/busybox chown 0:1000 /aria-control/request
+    chmod 0620 /aria-control/request
+fi
+( /bin/busybox sleep "$secondary"; /bin/busybox reboot -f; say "RETURN_SECONDARY_FAILED" ) &
+/bin/return-supervisor &
+echo $! > /aria-control/supervisor.pid
+chmod 644 /aria-control/supervisor.pid
+for _ in $(seq 1 20); do
+    [ -s /aria-control/armed ] && break
+    sleep .1
+done
+if [ ! -s /aria-control/armed ]; then
+    say "RETURN_PRIMARY_FAILED"
+    /bin/busybox reboot -f
+    hold timer_not_armed
+fi
+case "$(cat /aria-control/armed)" in
+    ARMED|AUTO_ONLY) ;;
+    *) say "RETURN_MARKER_INVALID"; /bin/busybox reboot -f; hold marker_invalid ;;
+esac
+armed=1
+chmod 644 /aria-control/armed
+say "RETURN_ARM_CONFIRMED_$profile"
+# PID1 startup after return timer armed: no disk activation here.
+check_mounts() {
+   awk '{if ($3 !~ /^(rootfs|ramfs|tmpfs|devtmpfs|proc|sysfs|devpts|configfs)$/) exit 1}' /proc/mounts || return 1
+   if [ -e /proc/swaps ]; then [ "$(wc -l < /proc/swaps)" -eq 1 ] || return 1; fi
+}
+check_mounts || hold storage_or_mount_detected
+for d in /sys/class/block/*; do [ ! -e "$d" ] || hold block_present; done
+[ "$(cat /sys/kernel/aria_mmc_gate/state)" = waiting ] || hold gate_not_waiting
+say "STORAGE_ZERO_WAITING"
+mkdir -p /dev/pts
+mount -t devpts -o nosuid,noexec,gid=5,mode=620,ptmxmode=0666 devpts /dev/pts
+chmod 1777 /tmp
+ip link set lo up
+# no IPv6 link-local service, routing or automatic network configuration.
+for f in /proc/sys/net/ipv6/conf/*/disable_ipv6; do [ ! -e "$f" ] || echo 1 > "$f"; done
+echo 0 >/proc/sys/net/ipv4/ip_forward
+if echo "$compat" | grep -Fxq samsung,j6lte; then
+    [ "$(echo "$compat" | head -1)" = samsung,j6lte ] || hold wrong_board
+    # Only point-to-point USB NCM. No Wi-Fi, no DHCP, no default route.
+    for _ in $(seq 1 40); do
+        set -- /sys/class/udc/*
+        [ "$#" = 1 ] && [ -e "$1" ] && break
+        sleep .25
+    done
+    set -- /sys/class/udc/*
+    [ "$#" = 1 ] && [ -e "$1" ] || hold no_unique_udc
+    udc="${1##*/}"
+    mount -t configfs -o nosuid,nodev,noexec configfs /sys/kernel/config
+    g=/sys/kernel/config/usb_gadget/aria
+    mkdir "$g"
+    echo 0x1d6b > "$g/idVendor"
+    echo 0x0104 > "$g/idProduct"
+    mkdir "$g/strings/0x409"
+    echo 'ARIA RAM rescue' > "$g/strings/0x409/manufacturer"
+    echo 'J6 OS v0.1 RAM' > "$g/strings/0x409/product"
+    echo @USB_SERIAL@ > "$g/strings/0x409/serialnumber"
+    mkdir "$g/functions/ncm.usb0" "$g/configs/c.1"
+    echo @USB_DEVICE_MAC@ > "$g/functions/ncm.usb0/dev_addr"
+    echo @USB_HOST_MAC@ > "$g/functions/ncm.usb0/host_addr"
+    mkdir "$g/configs/c.1/strings/0x409"
+    echo 'Isolated USB SSH' > "$g/configs/c.1/strings/0x409/configuration"
+    ln -s "$g/functions/ncm.usb0" "$g/configs/c.1/ncm.usb0"
+    echo "$udc" > "$g/UDC"
+    iface="$(cat "$g/functions/ncm.usb0/ifname")"
+    ipaddr=@USB_GUEST_IP@; prefix=30; peer=@USB_PEER_IP@
+elif echo "$compat" | grep -Fxq linux,dummy-virt; then
+    # QEMU only; never use this branch on J6.
+    set -- /sys/class/net/eth0
+    [ -e "$1" ] || hold no_virtual_nic
+    iface=eth0; ipaddr=10.0.2.15; prefix=24; peer=10.0.2.2
+else
+    hold unknown_board
+fi
+# Only the chosen interface may be used; no default route.
+[ -d "/sys/class/net/$iface" ] || hold missing_interface
+for d in /sys/class/net/*; do
+    name="${d##*/}"
+    case "$name" in lo|"$iface") ;; *) ip link set "$name" down ;; esac
+done
+ip addr add "$ipaddr/$prefix" dev "$iface"
+ip link set "$iface" up
+routes="$(ip route show)" || hold route_query_failed
+if printf "%s\n" "$routes" | grep -q "^default "; then hold unexpected_default_route; fi
+check_mounts || hold storage_or_mount_detected
+printf '\nListenAddress %s\nAllowUsers rescue@%s\n' "$ipaddr" "$peer" >> /etc/ssh/sshd_config.aria
+mount -t tmpfs -o nosuid,nodev,mode=755,size=32m tmpfs /run
+mkdir -p /run/sshd
+/usr/sbin/sshd -t -f /etc/ssh/sshd_config.aria
+echo 5 > /proc/sys/kernel/panic
+[ "$(cat /proc/sys/kernel/panic)" = 5 ] || hold panic_policy_failed
+say "SYSTEMD_HANDOFF"
+exec /usr/lib/systemd/systemd --unit=aria-ram.target --log-target=console --log-level=info

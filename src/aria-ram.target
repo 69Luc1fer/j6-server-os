@@ -1,0 +1,6 @@
+[Unit]
+Description=ARIA RAM-only minimal systemd
+DefaultDependencies=no
+Wants=aria-sshd.service aria-ready.service
+After=aria-sshd.service
+AllowIsolate=yes

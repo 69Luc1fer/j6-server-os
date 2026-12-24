@@ -1,0 +1,32 @@
+#!/bin/sh
+export PATH=/aria-bin:/bin:/usr/bin:/usr/sbin
+set -eu
+case "${SSH_ORIGINAL_COMMAND-}" in
+status)
+  [ "$(cat /sys/kernel/aria_mmc_gate/state)" = waiting ] || exit 70
+  for d in /sys/class/block/*; do [ ! -e "$d" ] || exit 71; done
+  awk '{if ($3 !~ /^(rootfs|ramfs|tmpfs|devtmpfs|proc|sysfs|devpts|configfs|cgroup2|securityfs|debugfs|tracefs|pstore|bpf|mqueue|hugetlbfs)$/) exit 1}' /proc/mounts || exit 72
+  printf 'ARIA J6 OS v0.1 RAM\n'
+  printf 'uid '; id -u
+  printf 'release '; uname -r
+  printf 'pid1 '; cat /proc/1/comm
+  printf 'gate waiting\nblock_count 0\n'
+  printf 'boot_id '; cat /proc/sys/kernel/random/boot_id
+  printf 'mounts\n'; cat /proc/mounts
+  printf 'routes\n'; ip route
+[ "$(cat /proc/sys/kernel/panic)" = 5 ] || exit 79
+printf "panic "; cat /proc/sys/kernel/panic
+printf "supervisor "; p=$(cat /aria-control/supervisor.pid); [ "$(cat /proc/$p/comm)" = return-supervis ] || exit 75; cat /aria-control/armed
+[ ! -e /proc/swaps ] || [ "$(wc -l </proc/swaps)" -eq 1 ] || exit 76
+[ -z "$(ip route | grep "^default ")" ] || exit 77
+[ -z "$(ip -6 route show 2>/dev/null)" ] || exit 80
+printf "target "; cat /aria-control/target
+[ "$(cat /aria-control/target)" = active ] || exit 78
+printf 'mem_available '; awk '/^MemAvailable:/ {print $2}' /proc/meminfo
+  printf 'systemd '; /usr/bin/systemctl --version | head -1
+if [ -f /opt/j6-lab/BINARIES.sha256 ]; then ( cd /opt/j6-lab; /bin/busybox sha256sum -c BINARIES.sha256 ); fi
+  printf 'ARIA_STATUS_COMPLETE\n'
+  ;;
+return-to-system) printf 'RETURN\n' > /aria-control/request ;;
+*) exit 64 ;;
+esac
