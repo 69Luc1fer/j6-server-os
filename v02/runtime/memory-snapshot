@@ -1,0 +1,54 @@
+#!/bin/sh
+# Fixed, read-only procfs metrics; no argv, environment, file paths or credentials.
+set -eu
+export PATH=/aria-bin:/bin:/usr/bin:/usr/sbin
+umask 077
+tmp=/aria-control/memory.pending
+trap '/bin/busybox rm -f "$tmp"' EXIT
+[ "$(cat /sys/kernel/aria_mmc_gate/state)" = waiting ]
+for b in /sys/class/block/*; do [ ! -e "$b" ] || exit 71; done
+{
+  printf 'ARIA_MEMORY_BEGIN\n'
+  printf 'uptime '; awk '{print $1}' /proc/uptime
+  # Full aggregate kernel snapshot (KiB unless labeled otherwise).
+  awk '{print "meminfo", $0}' /proc/meminfo
+  printf 'process_columns pid name rss_kib pss_kib pss_anon_kib pss_file_kib pss_shmem_kib private_kib swap_kib\n'
+  for p in /proc/[0-9]*; do
+    [ -r "$p/status" ] && [ -r "$p/smaps_rollup" ] || continue
+    read -r pages resident rest 2>/dev/null < "$p/statm" || continue
+    [ "${pages:-0}" -gt 0 ] || continue
+    name=$(awk '/^Name:/ {sub(/^Name:[[:space:]]*/, "");gsub(/[^[:alnum:]_.+-]/,"_");print substr($0,1,32);exit}' "$p/status" 2>/dev/null) || continue
+    [ -n "$name" ] || continue
+    # Some kernel threads or exited tasks lack an mm. Omit inaccessible entries rather than fabricate zero.
+    awk -v pid="${p##*/}" -v name="$name" '
+      /^Rss:/ {rss=$2;have_r=1}
+      /^Pss:/ {pss=$2;have_p=1}
+      /^Pss_Anon:/ {anon=$2}
+      /^Pss_File:/ {file=$2}
+      /^Pss_Shmem:/ {shmem=$2}
+      /^Private_(Clean|Dirty):/ {priv+=$2}
+      /^Swap:/ {sw=$2}
+      END {if (have_r && have_p) printf "process %s %s %d %d %d %d %d %d %d\n",pid,name,rss,pss,anon,file,shmem,priv,sw}
+    ' "$p/smaps_rollup" 2>/dev/null || :
+  done
+  printf 'ARIA_MEMORY_END\n'
+} > "$tmp"
+test "$(wc -c < "$tmp")" -lt 30000
+grep -q '^process 1 systemd ' "$tmp"
+chmod 644 "$tmp"
+/bin/busybox mv -f "$tmp" /aria-control/memory.txt
+# Store bounded historical aggregate samples, no arguments/env/credentials.
+H=/aria-control/memory-history
+P=/aria-control/memory-peaks.pending
+M=/aria-control/memory-peaks
+S=/aria-control/memory.txt
+[ ! -e "$H" ] || [ "$(wc -c < "$H")" -lt 131072 ] || exit 0
+awk '/^uptime /{u=$2} /^meminfo MemAvailable:/{a=$3} /^process /{g[$3]+=$5;t+=$5} END {printf "sample %s %d %d\n",u,a,t;for(n in g)printf "group %s %s %d\n",u,n,g[n]}' "$S" >> "$H"
+awk '
+ BEGIN {print "ARIA_MEMORY_PEAKS_BEGIN"}
+ /^sample /{n++; if(n==1||$3<mn)mn=$3;if($3>mx)mx=$3;if($4>total)total=$4}
+ /^group /{if($4>p[$3])p[$3]=$4}
+ END {printf "peak_samples %d\nmin_available_kib %d\nmax_available_kib %d\npeak_total_pss_kib %d\n",n,mn,mx,total;for(k in p)printf "peak_pss_kib %s %d\n",k,p[k];print "ARIA_MEMORY_PEAKS_END"}' "$H" > "$P"
+test "$(wc -c < "$P")" -lt 8192
+chmod 644 "$P"
+/bin/busybox mv -f "$P" "$M"

@@ -12,6 +12,7 @@ The original independent project scripts, templates, source and documentation in
 - `base/prepare-clean-root.py`
 - `src/` (the project's independent RAM initialization, return supervisor, status command, and systemd/SSH configuration templates)
 - `tools/` and `tests/`
+- `v02/` (selected independent fixture source, templates, and documentation, excluding separately supplied upstream components)
 
 This grant applies only to original project material for which Lucifer holds the applicable rights, and does not supersede upstream rights or preserved notices.
 

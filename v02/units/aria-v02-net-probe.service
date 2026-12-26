@@ -1,0 +1,10 @@
+[Unit]
+Description=Read-only private network namespace diagnostics
+DefaultDependencies=no
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+ExecStart=/bin/sh -c 'umask 022; { echo PRIVATE_NETWORK_DIAGNOSTICS; /bin/busybox readlink /proc/self/ns/net; /bin/busybox readlink /proc/1/ns/net; /bin/busybox cat /proc/net/dev; /bin/busybox ip link show; /bin/busybox ip addr show; /bin/busybox ip -4 route; /bin/busybox ip -6 route; /bin/busybox cat /proc/net/route; } > /aria-control/v02-net-probe'
+TimeoutStartSec=8s

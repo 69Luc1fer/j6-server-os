@@ -1,0 +1,24 @@
+[Unit]
+Description=ARIA v0.2 synthetic ARM64 bot and PTZ integration
+DefaultDependencies=no
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+RuntimeDirectory=aria-v02-bot-ptz
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+TemporaryFileSystem=/home:rw,mode=0755
+ProtectSystem=strict
+ReadWritePaths=/run/aria-v02-bot-ptz
+BindReadOnlyPaths=/opt/aria-v02/bot-ptz/curl-entry:/usr/bin/curl
+BindReadOnlyPaths=/bin/busybox:/usr/bin/timeout
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_CHOWN CAP_SETUID CAP_SETGID CAP_DAC_OVERRIDE
+NoNewPrivileges=yes
+ExecStart=/bin/sh /opt/aria-v02/bot-ptz/setup.sh
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=45s
+TimeoutStopSec=5s
+KillMode=control-group

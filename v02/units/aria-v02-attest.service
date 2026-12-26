@@ -1,0 +1,9 @@
+[Unit]
+Description=Root attestation of four isolated service test units
+DefaultDependencies=no
+After=aria-bot-ptz-test.service aria-adguard-test.service aria-tailscale-test.service aria-dhcp-test.service aria-v02-net-probe.service
+[Service]
+Type=oneshot
+ExecStart=/bin/aria-v02-attest
+TimeoutStartSec=8s
+RemainAfterExit=yes

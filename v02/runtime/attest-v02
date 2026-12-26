@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+export PATH=/aria-bin:/bin:/usr/bin:/usr/sbin
+umask 077
+tmp=/aria-control/v02-attestation.pending
+trap '/bin/busybox rm -f "$tmp"' EXIT
+rc=0
+{
+  printf 'ARIA_V02_ATTEST_BEGIN\n'
+  [ "$(cat /sys/kernel/aria_mmc_gate/state)" = waiting ] || exit 70
+  for d in /sys/class/block/*; do [ ! -e "$d" ] || exit 71; done
+  [ -z "$(ip route | grep '^default ')" ] || exit 72
+  probe=/aria-control/v02-net-probe
+  if [ -r "$probe" ]; then
+    n1=$(/bin/busybox sed -n '2p' "$probe"); n2=$(/bin/busybox sed -n '3p' "$probe")
+    case "$n1" in net:\[*\]) ;; *) rc=1 ;; esac
+    case "$n2" in net:\[*\]) ;; *) rc=1 ;; esac
+    if [ "$n1" != "$n2" ] && [ "$rc" = 0 ]; then printf 'NETNS_PROBE_DISTINCT=yes\n'; else rc=1; fi
+  else rc=1; fi
+  for item in bot-ptz adguard tailscale dhcp; do
+    unit="aria-$item-test.service"
+    props=$(/usr/bin/systemctl show "$unit" -p ActiveState -p Result -p SubState -p PrivateNetwork -p MemoryAccounting -p MemoryPeak)
+    val() { printf '%s\n' "$props" | /bin/busybox awk -F= -v k="$1" '$1==k{print $2}'; }
+    active=$(val ActiveState); result=$(val Result); sub=$(val SubState); private=$(val PrivateNetwork)
+    acc=$(val MemoryAccounting); peak=$(val MemoryPeak)
+    printf 'service_cgroup_memory %s accounting=%s peak_bytes=%s\n' "$item" "$acc" "${peak:-unavailable}"
+    printf 'unit %s %s %s %s private_net=%s\n' "$item" "$active" "$sub" "$result" "$private"
+    f="/run/aria-v02-$item/result.txt"
+    if [ "$active" != active ] || [ "$sub" != exited ] || [ "$result" != success ] || [ "$private" != yes ] || [ ! -s "$f" ] || ! grep -q 'PASS' "$f"; then rc=1; fi
+  done
+  if [ "$rc" = 0 ]; then printf 'ARIA_V02_ALL_PASS\n'; else printf 'ARIA_V02_HOLD\n'; fi
+  printf 'ARIA_V02_ATTEST_END\n'
+} > "$tmp"
+chmod 644 "$tmp"
+/bin/busybox mv -f "$tmp" /aria-control/v02-attestation
+exit "$rc"

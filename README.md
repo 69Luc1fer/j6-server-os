@@ -6,7 +6,9 @@
 
 J6 Server OS explores how an older smartphone can become a small Linux server while keeping its existing operating system recoverable. The first milestone, v0.1, demonstrates a minimal ARM64 userspace, authenticated SSH, temporary RAM-only operation on real hardware, and an automatic return to the previous system.
 
-> **Research milestone · source only.** The v0.1 candidate is not an installer, a firmware release, or a production-ready server. It includes selected source code and documentation, not bootable images or third-party binaries. The supplied build/test workflow is confined to isolated QEMU experiments.
+The second milestone, v0.2, adds isolated synthetic integration fixtures for five services. See [v0.2 source and historical verification](v02/README.md).
+
+> **Research milestone · source only.** This source candidate is not an installer, a firmware release, or a production-ready server. It includes selected source code and documentation, not bootable images or third-party binaries. The supplied build/test workflow is confined to isolated QEMU experiments.
 
 ## Target hardware
 
@@ -58,11 +60,12 @@ There is no v0.1 claim of physical Wi-Fi, live DNS/DHCP, Telegram, camera contro
 | `base/` | Historical package-version inventory, package selection and disposable-base preparation |
 | `kernel/` | Historical Linux storage gate patch and provenance notes |
 | `docs/` | Build prerequisites, the local experiment workflow and limitations |
-| `tests/` | Small offline tests using synthetic, nonbootable input archives |
+| `tests/` | Small offline tests using synthetic, nonbootable input archives and v0.2 source scope |
+| `v02/` | Selected original service fixtures, runtime helpers and isolated unit templates |
 
 Start with [Build and validation](docs/BUILD.md). The historical physical and virtual kernels are **not interchangeable**. The adapted recipe requires independently acquired clean external inputs, with reviewed provenance and checked hashes. The exact historical kernel source recipe, platform patch archive and base config content hashes have been identified in the retained inputs; the upstream archives and historical package cache are not included. A fresh clean build or bit-for-bit reproduction has not been verified.
 
-The original adapted draft passed five small synthetic packaging tests. The reviewed local source candidate now passes 18 tiny offline checks, including post-v0.1 packaging hardening. Those changes do not alter the historical physical image. It has not been rerun through a complete QEMU boot or on physical hardware using the sanitized source tree and external inputs.
+The original adapted draft passed five small synthetic packaging tests. The reviewed source candidate passes 18 inherited offline packaging checks, including post-v0.1 packaging hardening, plus 5 v0.2 source-scope checks (23 total). Those changes do not alter the historical physical image. It has not been rerun through a complete QEMU boot or on physical hardware using the sanitized source tree and external inputs.
 
 ## Safety
 

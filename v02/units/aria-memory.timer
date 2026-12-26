@@ -1,0 +1,9 @@
+[Unit]
+Description=Periodic RAM accounting snapshot
+DefaultDependencies=no
+After=aria-ready.service
+[Timer]
+OnActiveSec=1s
+OnUnitActiveSec=2s
+AccuracySec=250ms
+Unit=aria-memory.service

@@ -1,0 +1,4 @@
+#!/bin/sh
+# PTZ deliberately clears child environment. Pin dependency search paths
+# explicitly instead of relying on inherited LD_LIBRARY_PATH.
+exec /lib/ld-musl-aarch64.so.1 --library-path /opt/aria-v02/bot-ptz/lib:/lib:/usr/lib /opt/aria-v02/bot-ptz/curl "$@"

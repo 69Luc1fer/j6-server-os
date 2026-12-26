@@ -1,0 +1,15 @@
+[Unit]
+Description=Read-only RAM accounting snapshot
+DefaultDependencies=no
+After=aria-ready.service
+[Service]
+Type=oneshot
+ExecStart=/bin/aria-memory-snapshot
+TimeoutStartSec=8s
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+ProtectSystem=strict
+ReadWritePaths=/aria-control
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+RestrictAddressFamilies=AF_UNIX

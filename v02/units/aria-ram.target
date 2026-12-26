@@ -1,0 +1,6 @@
+[Unit]
+Description=ARIA RAM-only minimal systemd
+DefaultDependencies=no
+Wants=aria-sshd.service aria-ready.service aria-memory.timer aria-bot-ptz-test.service aria-adguard-test.service aria-tailscale-test.service aria-dhcp-test.service aria-v02-attest.service aria-v02-net-probe.service
+After=aria-sshd.service
+AllowIsolate=yes

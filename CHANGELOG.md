@@ -1,5 +1,14 @@
 # Release notes
 
+## v0.2 — isolated service integration (source candidate)
+
+- Five independently supplied ARM64 service programs exercised in four isolated synthetic fixture units (bot/PTZ, AdGuard, Tailscale, DHCP).
+- Historical generic and Exynos-targeted QEMU integrations passed; the latter candidate was also tested temporarily on the physical Galaxy J6 and returned automatically to the existing system.
+- Selected original source fixtures, memory and attestation helpers, SSH/unit templates, and a QEMU-only adaptation of the return supervisor are included.
+- No production workload, Wi-Fi, persistent storage, autonomous cold boot, complete rebuild, or physical deployment path is claimed.
+
+See [v0.2 verification and limitations](v02/README.md). The v0.1 historical notes follow unchanged.
+
 ## v0.1 — RAM-only proof of concept (source candidate)
 
 The first milestone investigates a small ARM64 Linux server environment on a Samsung Galaxy J6 (2018, SM-J600F). It is a historical research snapshot, not a device installer or production release.
