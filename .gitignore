@@ -24,3 +24,10 @@ rootfs/
 .env.*
 known_hosts
 known-hosts
+
+# v0.3 file-backed SD root and detached experiment material (never distribute).
+*.ext4
+*.sfdisk
+*.cpio
+*.zip
+Image

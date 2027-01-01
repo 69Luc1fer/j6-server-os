@@ -1,5 +1,16 @@
 # Release notes
 
+## v0.3 — temporary read-only SD-backed root (source candidate)
+
+- Historical single-file ext4 root on the existing microSD filesystem; both outer media and inner loop root were read-only with journal loading suppressed.
+- Separate native return timers and bounded gate/boot stages; restricted status SSH and systemd PID 1 after the root transition.
+- Five historical QEMU success/failure scenarios passed with unchanged full disposable-card digests; a separate temporary physical J6 run passed (53 statuses, 45 disk proofs, 1.778–1.786 GiB available RAM, zero failed guest units), returned to the previous system, and preserved the tested root file digest.
+- Selected exact GPL-2.0-only kernel diffs, QEMU-only adapted helper source, reference units and a new synthetic in-memory review model. The latter validates supplied facts only.
+- No binaries, image, full v0.3 build/launch workflow, physical deployment procedure, credentials or private device configuration. No A/B, autonomous cold boot, persistent writable services, production workload or universal recovery guarantee. The earlier v0.1 QEMU recipe does not build v0.3.
+- 18 new offline source/contract checks, 41 total with inherited tests. This is not a repeat of historical QEMU or physical tests.
+
+See [v0.3 verification and limitations](v03/README.md).
+
 ## v0.2 — isolated service integration (source candidate)
 
 - Five independently supplied ARM64 service programs exercised in four isolated synthetic fixture units (bot/PTZ, AdGuard, Tailscale, DHCP).

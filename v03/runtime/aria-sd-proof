@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+fail() {
+  echo "ARIA_SD_PROOF_FAIL: $*" >&2
+  exit 73
+}
+b=/bin/busybox
+ctl=/run/aria-sd
+printf 'linux,dummy-virt\000' | $b cmp -s - /proc/device-tree/compatible || fail wrong_board
+[ "$($b uname -r)" = 6.15.0-aria-v03-sd-root ] || fail wrong_kernel
+[ "$($b cat /proc/1/comm)" = systemd ] || fail pid1
+[ "$($b awk '$2=="/"{n++;if($1!="/dev/loop0"||$3!="ext4"||$4!~/(^|,)ro(,|$)/) bad=1}END{if(n!=1||bad)exit 1;print "yes"}' /proc/mounts)" = yes ] || fail root_not_readonly_ext4_loop0
+[ "$($b awk '$5=="/"{n++;if($3!="7:0"||$6!~/(^|,)ro(,|$)/)bad=1}END{if(n!=1||bad)exit 1;print "yes"}' /proc/self/mountinfo)" = yes ] || fail root_major_minor
+[ -r /sys/class/block/loop0/ro ] && [ "$($b cat /sys/class/block/loop0/ro)" = 1 ] || fail loop_rw
+backing="$($b cat /sys/class/block/loop0/loop/backing_file)"
+case "$backing" in */aria-v03/rootfs.ext4) ;; *) fail wrong_backing_file;; esac
+[ "$($b awk '$2=="/run/aria-sd/private/media"{n++;if($3!="ext4"||$4!~/(^|,)ro(,|$)/)bad=1}END{if(n!=1||bad)exit 1;print "yes"}' /proc/mounts)" = yes ] || fail outer_media_not_readonly_ext4
+[ "$($b awk '$2=="/run"{n++;if($3!="tmpfs"||$4!~/(^|,)rw(,|$)/)bad=1}END{if(n!=1||bad)exit 1;print "yes"}' /proc/mounts)" = yes ] || fail run_not_tmpfs
+[ -s "$ctl/return.armed" ] || fail watchdog_not_armed
+[ "$($b cat /proc/sys/kernel/panic)" = 5 ] || fail panic_fallback_missing
+[ ! -e /proc/swaps ] || [ "$($b wc -l </proc/swaps)" -eq 1 ] || fail swap_active
+[ -z "$($b ip route show | $b grep '^default ')" ] || fail default_route
+[ -z "$($b ip -6 route show)" ] || fail ipv6_routes
+# No other writable persistent file systems, even if the underlying driver exists.
+$b awk '$3 ~ /^(ext[234]|vfat|f2fs|ntfs|exfat|btrfs|xfs)$/ && $4 !~ /(^|,)ro(,|$)/ {exit 1}' /proc/mounts || fail writable_persistent_fs
+[ "$($b awk '$2=="/run/aria-sd/private/media"{print $1}' /proc/mounts)" = /dev/mmcblk0p1 ] || fail wrong_virtual_outer
+[ "$($b cat /sys/class/block/mmcblk0p1/ro)" = 1 ] || fail outer_block_rw
+[ -s "$ctl/secondary.armed" ] || fail secondary_not_armed
+# Deliberately no actual boot ID, routes, or mount listing in this source variant.
+printf 'ARIA_SD_PROOF_PASS\n'
+printf 'root read_only_ext4_loop0\n'
+printf 'outer read_only_ext4_sd_partition\n'
+printf 'watchdogs armed\n'
+printf 'pid1 systemd\n'
+printf 'ARIA_SD_PROOF_END\n'

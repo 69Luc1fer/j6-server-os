@@ -1,0 +1,573 @@
+--- a/drivers/mmc/core/block.c
++++ b/drivers/mmc/core/block.c
+@@ -394,7 +394,8 @@
+ 	}
+ 
+ 	mmc_blk_put(md);
+-	return mode;
++	/* Acquisition: no force_ro/boot lock sysfs writes. */
++	return mode & 0444;
+ }
+ 
+ static const struct attribute_group mmc_disk_attr_group = {
+@@ -847,6 +848,10 @@
+ {
+ 	struct mmc_blk_data *md;
+ 	int ret;
++
++	/* Deny MMC command passthrough, native and compat. */
++	if (cmd == MMC_IOC_CMD || cmd == MMC_IOC_MULTI_CMD)
++		return -EPERM;
+ 
+ 	switch (cmd) {
+ 	case MMC_IOC_CMD:
+@@ -2454,6 +2459,10 @@
+ 	struct mmc_card *card = md->queue.card;
+ 	struct mmc_host *host = card->host;
+ 	int ret;
++
++	/* Second guard before partition selection and any data operation. */
++	if (req_op(req) != REQ_OP_READ)
++		return MMC_REQ_FAILED_TO_START;
+ 
+ 	ret = mmc_blk_part_switch(card, md->part_type);
+ 	if (ret)
+@@ -2520,8 +2529,8 @@
+ 
+ static inline int mmc_blk_readonly(struct mmc_card *card)
+ {
+-	return mmc_card_readonly(card) ||
+-	       !(card->csd.cmdclass & CCC_BLOCK_WRITE);
++	/* Initial RO before the whole disk or any boot/GP partition is published. */
++	return 1;
+ }
+ 
+ /*
+@@ -2757,6 +2766,10 @@
+ {
+ 	struct mmc_rpmb_data *rpmb = filp->private_data;
+ 	int ret;
++
++	/* RPMB authenticated write/program-key transactions are not acquisition. */
++	if (cmd == MMC_IOC_CMD || cmd == MMC_IOC_MULTI_CMD)
++		return -EPERM;
+ 
+ 	switch (cmd) {
+ 	case MMC_IOC_CMD:
+--- a/drivers/mmc/core/queue.c
++++ b/drivers/mmc/core/queue.c
+@@ -238,6 +238,13 @@
+ 	enum mmc_issued issued;
+ 	bool get_card, cqe_retune_ok;
+ 	blk_status_t ret;
++
++	/* Reject all non-READ requests, independently of generic BLKROSET. */
++	if (req_op(req) != REQ_OP_READ) {
++		pr_warn_ratelimited("aria-cold-ro: blocked MMC request op=%u\n",
++				    req_op(req));
++		return BLK_STS_IOERR;
++	}
+ 
+ 	if (mmc_card_removed(mq->card)) {
+ 		req->rq_flags |= RQF_QUIET;
+--- a/drivers/mmc/core/mmc.c
++++ b/drivers/mmc/core/mmc.c
+@@ -1738,8 +1738,8 @@
+ 	 */
+ 	mmc_select_card_type(card);
+ 
+-	/* Enable ERASE_GRP_DEF. This bit is lost after a reset or power off. */
+-	if (card->ext_csd.rev >= 3) {
++	/* Acquisition does not need to change erase-group configuration. */
++	if (false && card->ext_csd.rev >= 3) {
+ 		err = mmc_switch(card, EXT_CSD_CMD_SET_NORMAL,
+ 				 EXT_CSD_ERASE_GROUP_DEF, 1,
+ 				 card->ext_csd.generic_cmd6_time);
+@@ -1781,7 +1781,8 @@
+ 	/*
+ 	 * Enable power_off_notification byte in the ext_csd register
+ 	 */
+-	if (card->ext_csd.rev >= 6) {
++	/* No optional write of card power-off notification state. */
++	if (false && card->ext_csd.rev >= 6) {
+ 		err = mmc_switch(card, EXT_CSD_CMD_SET_NORMAL,
+ 				 EXT_CSD_POWER_OFF_NOTIFICATION,
+ 				 EXT_CSD_POWER_ON,
+@@ -1844,10 +1845,8 @@
+ 	 */
+ 	mmc_select_powerclass(card);
+ 
+-	/*
+-	 * Enable HPI feature (if supported)
+-	 */
+-	if (card->ext_csd.hpi) {
++	/* Acquisition does not initiate write operations requiring HPI. */
++	if (false && card->ext_csd.hpi) {
+ 		err = mmc_switch(card, EXT_CSD_CMD_SET_NORMAL,
+ 				EXT_CSD_HPI_MGMT, 1,
+ 				card->ext_csd.generic_cmd6_time);
+@@ -1869,7 +1868,8 @@
+ 	 * sudden power failure tests. Let's extend the timeout to a minimum of
+ 	 * DEFAULT_CACHE_EN_TIMEOUT_MS and do it for all cards.
+ 	 */
+-	if (card->ext_csd.cache_size > 0) {
++	/* Acquisition never enables the internal write cache. */
++	if (false && card->ext_csd.cache_size > 0) {
+ 		unsigned int timeout_ms = MIN_CACHE_EN_TIMEOUT_MS;
+ 
+ 		timeout_ms = max(card->ext_csd.generic_cmd6_time, timeout_ms);
+@@ -1895,7 +1895,8 @@
+ 	 * be used with Command Queue.
+ 	 */
+ 	card->ext_csd.cmdq_en = false;
+-	if (card->ext_csd.cmdq_support && host->caps2 & MMC_CAP2_CQE) {
++	/* Use the ordinary non-CQE read path. */
++	if (false && card->ext_csd.cmdq_support && host->caps2 & MMC_CAP2_CQE) {
+ 		err = mmc_cmdq_enable(card);
+ 		if (err && err != -EBADMSG)
+ 			goto free_card;
+@@ -2009,9 +2010,7 @@
+ 
+ static int mmc_can_poweroff_notify(const struct mmc_card *card)
+ {
+-	return card &&
+-		mmc_card_mmc(card) &&
+-		(card->ext_csd.power_off_notification == EXT_CSD_POWER_ON);
++	return false;
+ }
+ 
+ static int mmc_poweroff_notify(struct mmc_card *card, unsigned int notify_type)
+@@ -2081,8 +2080,8 @@
+ 
+ static bool _mmc_cache_enabled(struct mmc_host *host)
+ {
+-	return host->card->ext_csd.cache_size > 0 &&
+-	       host->card->ext_csd.cache_ctrl & 1;
++	/* No rescue cache flush; source OS must shut down cleanly first. */
++	return false;
+ }
+ 
+ /*
+--- a/drivers/mmc/core/sd.c
++++ b/drivers/mmc/core/sd.c
+@@ -1309,7 +1309,7 @@
+ 
+ static bool sd_cache_enabled(struct mmc_host *host)
+ {
+-	return host->card->ext_perf.feature_enabled & SD_EXT_PERF_CACHE;
++	return false;
+ }
+ 
+ static int sd_flush_cache(struct mmc_host *host)
+@@ -1562,13 +1562,15 @@
+ 	}
+ 
+ 	/* Enable internal SD cache if supported. */
+-	if (card->ext_perf.feature_support & SD_EXT_PERF_CACHE) {
++	/* Acquisition must not enable the SD write cache. */
++	if (false && card->ext_perf.feature_support & SD_EXT_PERF_CACHE) {
+ 		err = sd_enable_cache(card);
+ 		if (err)
+ 			goto free_card;
+ 	}
+ 
+-	if (!mmc_card_ult_capacity(card) && host->cqe_ops && !host->cqe_enabled) {
++	/* Use ordinary synchronous SD read commands, no host software queue. */
++	if (false && !mmc_card_ult_capacity(card) && host->cqe_ops && !host->cqe_enabled) {
+ 		err = host->cqe_ops->cqe_enable(host, card);
+ 		if (!err) {
+ 			host->cqe_enabled = true;
+@@ -1641,7 +1643,7 @@
+ 
+ static int sd_can_poweroff_notify(struct mmc_card *card)
+ {
+-	return card->ext_power.feature_support & SD_EXT_POWER_OFF_NOTIFY;
++	return false;
+ }
+ 
+ static int sd_busy_poweroff_notify_cb(void *cb_data, bool *busy)
+--- a/drivers/mmc/core/mmc_ops.c
++++ b/drivers/mmc/core/mmc_ops.c
+@@ -610,6 +610,24 @@
+ 	bool use_r1b_resp;
+ 	unsigned char old_timing = host->ios.timing;
+ 
++	/* Allow only operational read-path negotiation/partition access.
++	 * In particular, no sanitize, boot config, write-protect or write cache.
++	 * PART_CONFIG may change only the volatile partition access bits.
++	 */
++	switch (index) {
++	case EXT_CSD_BUS_WIDTH:
++	case EXT_CSD_HS_TIMING:
++	case EXT_CSD_POWER_CLASS:
++		break;
++	case EXT_CSD_PART_CONFIG:
++		if ((value ^ card->ext_csd.part_config) & ~EXT_CSD_PART_CONFIG_ACC_MASK)
++			return -EPERM;
++		break;
++	default:
++		pr_warn_ratelimited("aria-cold-ro: denied EXT_CSD write index=%u\n", index);
++		return -EPERM;
++	}
++
+ 	mmc_retune_hold(host);
+ 
+ 	if (!timeout_ms) {
+--- a/drivers/mmc/core/core.c
++++ b/drivers/mmc/core/core.c
+@@ -342,6 +342,23 @@
+ 
+ 	mmc_retune_hold(host);
+ 
++	/* Backstop for direct memory writes or erase/write-protection commands.
++	 * MMC bus-test and SDIO setup are protocol transactions, not media writes.
++	 */
++	if (mrq->cmd->opcode == MMC_WRITE_BLOCK ||
++	    mrq->cmd->opcode == MMC_WRITE_MULTIPLE_BLOCK ||
++	    mrq->cmd->opcode == MMC_ERASE ||
++	    mrq->cmd->opcode == MMC_SET_WRITE_PROT ||
++	    mrq->cmd->opcode == MMC_CLR_WRITE_PROT ||
++	    (mrq->data && (mrq->data->flags & MMC_DATA_WRITE) &&
++	     mrq->cmd->opcode != MMC_BUS_TEST_W &&
++	     mrq->cmd->opcode != 53 /* SD_IO_RW_EXTENDED */)) {
++		/* Suppress retry through __mmc_start_request. */
++		mrq->cmd->retries = 0;
++		pr_warn_ratelimited("aria-cold-ro: denied MMC CMD%u\n", mrq->cmd->opcode);
++		return -EPERM;
++	}
++
+ 	if (mmc_card_removed(host->card))
+ 		return -ENOMEDIUM;
+ 
+@@ -436,6 +453,11 @@
+ int mmc_cqe_start_req(struct mmc_host *host, struct mmc_request *mrq)
+ {
+ 	int err;
++
++	/* CQE is never enabled by acquisition init. Guard if reached anyway. */
++	if (!mrq->data || !(mrq->data->flags & MMC_DATA_READ) ||
++	    (mrq->data->flags & MMC_DATA_WRITE))
++		return -EPERM;
+ 
+ 	/*
+ 	 * CQE cannot process re-tuning commands. Caller must hold retuning
+@@ -1783,6 +1805,9 @@
+ 
+ 	int err;
+ 
++	/* Erase/discard prohibited even from an in-kernel caller. */
++	return -EPERM;
++
+ 	if (!(card->csd.cmdclass & CCC_ERASE))
+ 		return -EOPNOTSUPP;
+ 
+--- a/drivers/mmc/core/Makefile
++++ b/drivers/mmc/core/Makefile
+@@ -8,7 +8,7 @@
+ 				   mmc.o mmc_ops.o sd.o sd_ops.o \
+ 				   sdio.o sdio_ops.o sdio_bus.o \
+ 				   sdio_cis.o sdio_io.o sdio_irq.o sd_uhs2.o\
+-				   slot-gpio.o regulator.o
++				   slot-gpio.o regulator.o aria_gate.o
+ mmc_core-$(CONFIG_OF)		+= pwrseq.o
+ obj-$(CONFIG_PWRSEQ_SIMPLE)	+= pwrseq_simple.o
+ obj-$(CONFIG_PWRSEQ_SD8787)	+= pwrseq_sd8787.o
+--- a/drivers/mmc/host/dw_mmc-exynos.c
++++ b/drivers/mmc/host/dw_mmc-exynos.c
+@@ -6,6 +6,7 @@
+  */
+ 
+ #include <linux/module.h>
++#include <linux/mmc/aria_gate.h>
+ #include <linux/platform_device.h>
+ #include <linux/clk.h>
+ #include <linux/mmc/host.h>
+@@ -681,7 +682,16 @@
+ {
+ 	const struct dw_mci_drv_data *drv_data;
+ 	const struct of_device_id *match;
+-	int ret;
++	struct resource *res;
++	int ret, id;
++
++	/* Gate supports precisely the two storage hosts, never SDIO mmc1. */
++	id = of_alias_get_id(pdev->dev.of_node, "mmc");
++	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
++	if (!res ||
++	    !((id == 0 && res->start == 0x13540000) ||
++	      (id == 2 && res->start == 0x13560000)))
++		return -ENODEV;
+ 
+ 	match = of_match_node(dw_mci_exynos_match, pdev->dev.of_node);
+ 	drv_data = match->data;
+@@ -730,7 +740,11 @@
+ 	},
+ };
+ 
+-module_platform_driver(dw_mci_exynos_pltfm_driver);
++/* No automatic initcall: only the root one-shot RAM gate calls this. */
++int aria_mmc_register_exynos(void)
++{
++	return platform_driver_register(&dw_mci_exynos_pltfm_driver);
++}
+ 
+ MODULE_DESCRIPTION("Samsung Specific DW-MSHC Driver Extension");
+ MODULE_AUTHOR("Thomas Abraham <thomas.ab@samsung.com");
+--- a/drivers/mmc/host/sdhci-pci-core.c
++++ b/drivers/mmc/host/sdhci-pci-core.c
+@@ -13,6 +13,7 @@
+ #include <linux/delay.h>
+ #include <linux/highmem.h>
+ #include <linux/module.h>
++#include <linux/mmc/aria_gate.h>
+ #include <linux/pci.h>
+ #include <linux/dma-mapping.h>
+ #include <linux/slab.h>
+@@ -2399,7 +2400,11 @@
+ 	},
+ };
+ 
+-module_pci_driver(sdhci_driver);
++/* Same asynchronous registration gate on the exact virtual profile. */
++int aria_mmc_register_sdhci_pci(void)
++{
++	return pci_register_driver(&sdhci_driver);
++}
+ 
+ MODULE_AUTHOR("Pierre Ossman <pierre@ossman.eu>");
+ MODULE_DESCRIPTION("Secure Digital Host Controller Interface PCI driver");
+--- a/drivers/mmc/host/dw_mmc-pltfm.c
++++ b/drivers/mmc/host/dw_mmc-pltfm.c
+@@ -129,7 +129,7 @@
+ }
+ EXPORT_SYMBOL_GPL(dw_mci_pltfm_remove);
+ 
+-static struct platform_driver dw_mci_pltfm_driver = {
++static struct platform_driver dw_mci_pltfm_driver __maybe_unused = {
+ 	.probe		= dw_mci_pltfm_probe,
+ 	.remove		= dw_mci_pltfm_remove,
+ 	.driver		= {
+@@ -140,7 +140,7 @@
+ 	},
+ };
+ 
+-module_platform_driver(dw_mci_pltfm_driver);
++/* Acquisition uses this translation unit only for the Exynos helpers. */
+ 
+ MODULE_DESCRIPTION("DW Multimedia Card Interface driver");
+ MODULE_AUTHOR("NXP Semiconductor VietNam");
+--- /dev/null
++++ b/drivers/mmc/core/aria_gate.c
+@@ -0,0 +1,133 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Built-in, fail-closed host registration for RAM acquisition only. */
++#include <linux/atomic.h>
++#include <linux/capability.h>
++#include <linux/cred.h>
++#include <linux/errno.h>
++#include <linux/init.h>
++#include <linux/kobject.h>
++#include <linux/mmc/aria_gate.h>
++#include <linux/of.h>
++#include <linux/string.h>
++#include <linux/sysfs.h>
++#include <linux/workqueue.h>
++
++enum aria_profile { ARIA_UNSUPPORTED, ARIA_J6, ARIA_QEMU };
++enum aria_state { ARIA_WAITING, ARIA_QUEUED, ARIA_REGISTERING,
++		  ARIA_REGISTERED, ARIA_FAILED, ARIA_UNSUPPORTED_STATE };
++static const char * const aria_states[] = {
++	[ARIA_WAITING] = "waiting",
++	[ARIA_QUEUED] = "queued",
++	[ARIA_REGISTERING] = "registering",
++	[ARIA_REGISTERED] = "registered",
++	[ARIA_FAILED] = "failed",
++	[ARIA_UNSUPPORTED_STATE] = "unsupported",
++};
++static enum aria_profile aria_profile __ro_after_init;
++static atomic_t aria_state = ATOMIC_INIT(ARIA_UNSUPPORTED_STATE);
++static struct workqueue_struct *aria_wq;
++static struct kobject *aria_kobj;
++
++static enum aria_profile __init aria_detect_board(void)
++{
++	const char *a, *b;
++	int count;
++
++	if (!of_root)
++		return ARIA_UNSUPPORTED;
++	count = of_property_count_strings(of_root, "compatible");
++	if (count < 1 || of_property_read_string_index(of_root, "compatible", 0, &a))
++		return ARIA_UNSUPPORTED;
++	if (count == 1 && !strcmp(a, "linux,dummy-virt"))
++		return ARIA_QEMU;
++	if (count == 2 && !strcmp(a, "samsung,j6lte") &&
++	    !of_property_read_string_index(of_root, "compatible", 1, &b) &&
++	    !strcmp(b, "samsung,exynos7870"))
++		return ARIA_J6;
++	return ARIA_UNSUPPORTED;
++}
++
++static void aria_gate_register(struct work_struct *unused)
++{
++	int ret;
++
++	atomic_set(&aria_state, ARIA_REGISTERING);
++	switch (aria_profile) {
++	case ARIA_J6:
++		ret = aria_mmc_register_exynos();
++		break;
++	case ARIA_QEMU:
++		ret = aria_mmc_register_sdhci_pci();
++		break;
++	default:
++		ret = -EOPNOTSUPP;
++		break;
++	}
++	atomic_set(&aria_state, ret ? ARIA_FAILED : ARIA_REGISTERED);
++	if (ret)
++		pr_err("aria_mmc_gate: registration failed: %d\n", ret);
++	else
++		pr_info("aria_mmc_gate: host driver registered; media not yet verified\n");
++	sysfs_notify(aria_kobj, NULL, "state");
++}
++static DECLARE_WORK(aria_work, aria_gate_register);
++
++static ssize_t state_show(struct kobject *kobj, struct kobj_attribute *attr,
++			  char *buf)
++{
++	int state = atomic_read(&aria_state);
++
++	return sysfs_emit(buf, "%s\n", aria_states[state]);
++}
++
++static ssize_t activate_store(struct kobject *kobj, struct kobj_attribute *attr,
++			      const char *buf, size_t count)
++{
++	if (!uid_eq(current_euid(), GLOBAL_ROOT_UID) || !capable(CAP_SYS_ADMIN))
++		return -EPERM;
++	if (count != 6 || memcmp(buf, "START\n", 6))
++		return -EINVAL;
++	if (aria_profile == ARIA_UNSUPPORTED)
++		return -EOPNOTSUPP;
++	/* Irreversible once per boot: no retry, toggle or synchronous probe. */
++	if (atomic_cmpxchg(&aria_state, ARIA_WAITING, ARIA_QUEUED) != ARIA_WAITING)
++		return -EALREADY;
++	if (!queue_work(aria_wq, &aria_work)) {
++		atomic_set(&aria_state, ARIA_FAILED);
++		return -EIO;
++	}
++	return count;
++}
++static struct kobj_attribute state_attr = __ATTR_RO(state);
++static struct kobj_attribute activate_attr = __ATTR(activate, 0200, NULL,
++						    activate_store);
++static struct attribute *aria_attrs[] = {
++	&state_attr.attr, &activate_attr.attr, NULL,
++};
++static const struct attribute_group aria_group = { .attrs = aria_attrs };
++
++static int __init aria_mmc_gate_init(void)
++{
++	int ret;
++
++	aria_profile = aria_detect_board();
++	aria_wq = alloc_workqueue("aria_mmc_gate", WQ_UNBOUND, 1);
++	if (!aria_wq)
++		return -ENOMEM;
++	aria_kobj = kobject_create_and_add("aria_mmc_gate", kernel_kobj);
++	if (!aria_kobj) {
++		destroy_workqueue(aria_wq);
++		return -ENOMEM;
++	}
++	atomic_set(&aria_state, aria_profile == ARIA_UNSUPPORTED ?
++		   ARIA_UNSUPPORTED_STATE : ARIA_WAITING);
++	ret = sysfs_create_group(aria_kobj, &aria_group);
++	if (ret) {
++		kobject_put(aria_kobj);
++		destroy_workqueue(aria_wq);
++		return ret;
++	}
++	pr_info("aria_mmc_gate: %s\n", aria_states[atomic_read(&aria_state)]);
++	return 0;
++}
++late_initcall(aria_mmc_gate_init);
+--- /dev/null
++++ b/include/linux/mmc/aria_gate.h
+@@ -0,0 +1,6 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++#ifndef _LINUX_MMC_ARIA_GATE_H
++#define _LINUX_MMC_ARIA_GATE_H
++int aria_mmc_register_exynos(void);
++int aria_mmc_register_sdhci_pci(void);
++#endif
+--- a/fs/ext4/super.c
++++ b/fs/ext4/super.c
+@@ -25,6 +25,7 @@
+ #include <linux/slab.h>
+ #include <linux/init.h>
+ #include <linux/blkdev.h>
++#include <linux/major.h>
+ #include <linux/backing-dev.h>
+ #include <linux/parser.h>
+ #include <linux/buffer_head.h>
+@@ -5272,6 +5273,17 @@
+ 	if (err)
+ 		goto failed_mount;
+ 
++	/* Do not consume a dirty snapshot by suppressing required recovery. */
++	if (!(le16_to_cpu(es->s_state) & EXT4_VALID_FS) ||
++	    (le16_to_cpu(es->s_state) & (EXT4_ERROR_FS | EXT4_ORPHAN_FS)) ||
++	    es->s_last_orphan ||
++	    ext4_has_feature_journal_needs_recovery(sb) ||
++	    ext4_has_feature_orphan_present(sb)) {
++		ext4_msg(sb, KERN_ERR, "aria-acquire: dirty or recovery-required ext4 refused");
++		err = -EUCLEAN;
++		goto failed_mount;
++	}
++
+ 	ext4_set_def_opts(sb, es);
+ 
+ 	sbi->s_resuid = make_kuid(&init_user_ns, le16_to_cpu(es->s_def_resuid));
+@@ -5710,6 +5722,12 @@
+ 	const char *descr;
+ 	int ret;
+ 
++	/* Acquisition accepts only RO MMC partitions, never an entire disk. */
++	if (!sb_rdonly(sb) || !sb->s_bdev || !bdev_read_only(sb->s_bdev) ||
++	    MAJOR(sb->s_bdev->bd_dev) != MMC_BLOCK_MAJOR ||
++	    !bdev_is_partition(sb->s_bdev))
++		return -EROFS;
++
+ 	sbi = ext4_alloc_sbi(sb);
+ 	if (!sbi)
+ 		return -ENOMEM;
+@@ -5755,6 +5773,16 @@
+ 
+ static int ext4_get_tree(struct fs_context *fc)
+ {
++	struct ext4_fs_context *ctx = fc->fs_private;
++
++	/* Require explicit no-journal-replay and read-only on every mount. */
++	if (strcmp(fc->fs_type->name, "ext4") ||
++	    !(fc->sb_flags & SB_RDONLY) ||
++	    !ctx_test_mount_opt(ctx, EXT4_MOUNT_NOLOAD) ||
++	    (ctx->spec & EXT4_SPEC_JOURNAL_DEV)) {
++		pr_warn_ratelimited("aria-acquire: denied ext4 mount without ro,noload\n");
++		return -EPERM;
++	}
+ 	return get_tree_bdev(fc, ext4_fill_super);
+ }
+ 
+@@ -6782,6 +6810,11 @@
+ 	int ret;
+ 	bool old_ro = sb_rdonly(sb);
+ 
++	/* The acquisition superblock must stay RO with no loaded journal. */
++	if (!old_ro || !(fc->sb_flags & SB_RDONLY) ||
++	    !test_opt(sb, NOLOAD) || EXT4_SB(sb)->s_journal)
++		return -EPERM;
++
+ 	fc->s_fs_info = EXT4_SB(sb);
+ 
+ 	ret = ext4_check_opt_consistency(fc, sb);

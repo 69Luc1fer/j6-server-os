@@ -8,7 +8,9 @@ J6 Server OS explores how an older smartphone can become a small Linux server wh
 
 The second milestone, v0.2, adds isolated synthetic integration fixtures for five services. See [v0.2 source and historical verification](v02/README.md).
 
-> **Research milestone · source only.** This source candidate is not an installer, a firmware release, or a production-ready server. It includes selected source code and documentation, not bootable images or third-party binaries. The supplied build/test workflow is confined to isolated QEMU experiments.
+The third milestone, v0.3, demonstrates a temporary read-only microSD file-backed root with systemd, restricted status access and automatic stock return on the historical device. It is not autonomous cold boot or an A/B installation. See [v0.3 source and historical verification](v03/README.md).
+
+> **Research milestone · source only.** This source candidate is not an installer, a firmware release, or a production-ready server. It includes selected source code and documentation, not bootable images or third-party binaries. The inherited v0.1 build/test workflow is confined to isolated QEMU experiments; v0.2 and v0.3 are selected historical source snapshots without complete build or deployment paths.
 
 ## Target hardware
 
@@ -62,10 +64,11 @@ There is no v0.1 claim of physical Wi-Fi, live DNS/DHCP, Telegram, camera contro
 | `docs/` | Build prerequisites, the local experiment workflow and limitations |
 | `tests/` | Small offline tests using synthetic, nonbootable input archives and v0.2 source scope |
 | `v02/` | Selected original service fixtures, runtime helpers and isolated unit templates |
+| `v03/` | Read-only SD-root research: historical Linux diffs, QEMU-only source adaptations, reference units, synthetic review model |
 
 Start with [Build and validation](docs/BUILD.md). The historical physical and virtual kernels are **not interchangeable**. The adapted recipe requires independently acquired clean external inputs, with reviewed provenance and checked hashes. The exact historical kernel source recipe, platform patch archive and base config content hashes have been identified in the retained inputs; the upstream archives and historical package cache are not included. A fresh clean build or bit-for-bit reproduction has not been verified.
 
-The original adapted draft passed five small synthetic packaging tests. The reviewed source candidate passes 18 inherited offline packaging checks, including post-v0.1 packaging hardening, plus 5 v0.2 source-scope checks (23 total). Those changes do not alter the historical physical image. It has not been rerun through a complete QEMU boot or on physical hardware using the sanitized source tree and external inputs.
+The original adapted draft passed five small synthetic packaging tests. The reviewed source candidate passes 18 inherited offline packaging checks, including post-v0.1 packaging hardening, plus 5 v0.2 source-scope checks and 18 v0.3 source/contract checks (41 total). The new v0.3 tests check a pure synthetic review model and source scope, not actual storage or kernel behavior. The historical physical images are not distributed or modified. No complete QEMU boot, fresh kernel build or physical run has been performed using this sanitized source tree and external inputs.
 
 ## Safety
 
@@ -75,7 +78,7 @@ The original adapted draft passed five small synthetic packaging tests. The revi
 
 ## Direction
 
-The next research priorities are documented reproducibility, isolated service compatibility, robust storage and network handling, and recovery testing. These are goals, not v0.1 features or promised release dates.
+The next research priorities are documented reproducibility, isolated service compatibility, robust storage and network handling, and recovery testing. These are goals, not features or promised release dates. The historical read-only single-file SD root of v0.3 does not establish persistent writable services or a production storage policy.
 
 ## Upstream acknowledgements
 
@@ -91,7 +94,7 @@ This is not an official Samsung, Alpine, postmarketOS/Nura, AdGuard Home or Tail
 
 ### Licensing and provenance
 
-Original independent project scripts, templates, source and documentation are available under the [MIT License](LICENSES/MIT.txt), Copyright (c) 2026 Lucifer. The Linux-derived storage gate patch remains separately GPL-2.0-only ([license text](LICENSES/GPL-2.0-only.txt)), with applicable upstream notices retained. Package inventory facts and upstream references do not grant new licenses to upstream packages. See the exact [license scope and attribution](NOTICE.md). No blanket relicensing of third-party materials is implied.
+Original independent project scripts, templates, source and documentation are available under the [MIT License](LICENSES/MIT.txt), Copyright (c) 2026 Lucifer. The Linux-derived storage gate and v0.3 SD-root patches remain separately GPL-2.0-only ([license text](LICENSES/GPL-2.0-only.txt)), with applicable upstream notices retained. Package inventory facts and upstream references do not grant new licenses to upstream packages. See the exact [license scope and attribution](NOTICE.md). No blanket relicensing of third-party materials is implied.
 
 The source-only candidate does not include complete corresponding kernel build inputs, binaries or firmware. Its reviewed upstream provenance is documented in [kernel/README.md](kernel/README.md), with the limits of historical build verification stated explicitly.
 

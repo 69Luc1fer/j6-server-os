@@ -1,0 +1,13 @@
+[Unit]
+Description=Isolated disposable-key SSH after disk-root proof
+DefaultDependencies=no
+Requires=aria-sd-proof.service
+After=aria-sd-proof.service
+[Service]
+Type=simple
+RuntimeDirectory=sshd
+ExecStartPre=/usr/sbin/sshd -t -f /run/aria-sd/sshd_config
+ExecStart=/usr/sbin/sshd -D -e -f /run/aria-sd/sshd_config
+Restart=no
+StandardOutput=null
+StandardError=null

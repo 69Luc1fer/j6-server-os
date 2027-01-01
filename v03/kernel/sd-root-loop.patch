@@ -1,0 +1,232 @@
+--- a/include/linux/mmc/aria_gate.h
++++ b/include/linux/mmc/aria_gate.h
+@@ -3,4 +3,7 @@
+ #define _LINUX_MMC_ARIA_GATE_H
+ int aria_mmc_register_exynos(void);
+ int aria_mmc_register_sdhci_pci(void);
++struct block_device;
++bool aria_mmc_storage_registered(void);
++bool aria_mmc_is_sd_partition(struct block_device *bdev);
+ #endif
+--- a/drivers/mmc/core/aria_gate.c
++++ b/drivers/mmc/core/aria_gate.c
+@@ -1,6 +1,10 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+ /* Built-in, fail-closed host registration for RAM acquisition only. */
+ #include <linux/atomic.h>
++#include <linux/blkdev.h>
++#include <linux/major.h>
++#include <linux/mmc/card.h>
++#include <linux/mmc/host.h>
+ #include <linux/capability.h>
+ #include <linux/cred.h>
+ #include <linux/errno.h>
+@@ -27,6 +31,39 @@
+ static atomic_t aria_state = ATOMIC_INIT(ARIA_UNSUPPORTED_STATE);
+ static struct workqueue_struct *aria_wq;
+ static struct kobject *aria_kobj;
++
++/* Only the proven SD partition can back a mounted filesystem. */
++bool aria_mmc_storage_registered(void)
++{
++	return atomic_read(&aria_state) == ARIA_REGISTERED;
++}
++
++bool aria_mmc_is_sd_partition(struct block_device *bdev)
++{
++	struct device *parent;
++	struct mmc_card *card;
++
++	if (!aria_mmc_storage_registered() || !bdev ||
++	    !bdev_read_only(bdev) || MAJOR(bdev->bd_dev) != MMC_BLOCK_MAJOR ||
++	    bdev_partno(bdev) != 1)
++		return false;
++	if ((aria_profile == ARIA_J6 && strcmp(bdev->bd_disk->disk_name, "mmcblk2")) ||
++	    (aria_profile == ARIA_QEMU && strcmp(bdev->bd_disk->disk_name, "mmcblk0")))
++		return false;
++
++	/* Main MMC disks have the actual card device as parent. */
++	parent = disk_to_dev(bdev->bd_disk)->parent;
++	if (!parent || !parent->bus || strcmp(parent->bus->name, "mmc"))
++		return false;
++	card = container_of(parent, struct mmc_card, dev);
++	if (!mmc_card_sd(card) || !card->host)
++		return false;
++	if (aria_profile == ARIA_J6)
++		return card->host->index == 2;
++	if (aria_profile == ARIA_QEMU)
++		return card->host->index == 0;
++	return false;
++}
+ 
+ static enum aria_profile __init aria_detect_board(void)
+ {
+--- a/fs/ext4/super.c
++++ b/fs/ext4/super.c
+@@ -26,6 +26,7 @@
+ #include <linux/init.h>
+ #include <linux/blkdev.h>
+ #include <linux/major.h>
++#include <linux/mmc/aria_gate.h>
+ #include <linux/backing-dev.h>
+ #include <linux/parser.h>
+ #include <linux/buffer_head.h>
+@@ -5722,11 +5723,16 @@
+ 	const char *descr;
+ 	int ret;
+ 
+-	/* Acquisition accepts only RO MMC partitions, never an entire disk. */
++	/* Permit only the gated SD partition and the sole RO file-backed loop. */
+ 	if (!sb_rdonly(sb) || !sb->s_bdev || !bdev_read_only(sb->s_bdev) ||
+-	    MAJOR(sb->s_bdev->bd_dev) != MMC_BLOCK_MAJOR ||
+-	    !bdev_is_partition(sb->s_bdev))
++	    !aria_mmc_storage_registered() ||
++	    (!aria_mmc_is_sd_partition(sb->s_bdev) &&
++	     (MAJOR(sb->s_bdev->bd_dev) != LOOP_MAJOR ||
++	      MINOR(sb->s_bdev->bd_dev) != 0 ||
++	      bdev_is_partition(sb->s_bdev)))) {
++		pr_warn_ratelimited("aria-sd-root: denied ext4 source outside SD p1 or loop0\n");
+ 		return -EROFS;
++	}
+ 
+ 	sbi = ext4_alloc_sbi(sb);
+ 	if (!sbi)
+--- a/drivers/block/loop.c
++++ b/drivers/block/loop.c
+@@ -11,6 +11,9 @@
+ #include <linux/stat.h>
+ #include <linux/errno.h>
+ #include <linux/major.h>
++#include <linux/capability.h>
++#include <linux/cred.h>
++#include <linux/mmc/aria_gate.h>
+ #include <linux/wait.h>
+ #include <linux/blkpg.h>
+ #include <linux/init.h>
+@@ -957,8 +960,9 @@
+ 		lim->features |= BLK_FEAT_WRITE_CACHE;
+ 	if (backing_bdev && !bdev_nonrot(backing_bdev))
+ 		lim->features |= BLK_FEAT_ROTATIONAL;
+-	lim->max_hw_discard_sectors = max_discard_sectors;
+-	lim->max_write_zeroes_sectors = max_discard_sectors;
++	/* Read-only loop must not advertise discard or zeroing capabilities. */
++	lim->max_hw_discard_sectors = 0;
++	lim->max_write_zeroes_sectors = 0;
+ 	if (max_discard_sectors)
+ 		lim->discard_granularity = granularity;
+ 	else
+@@ -979,9 +983,26 @@
+ 	if (!file)
+ 		return -EBADF;
+ 
++	/* A single immutable regular file on the exact RO SD mount. */
++	if (!uid_eq(current_euid(), GLOBAL_ROOT_UID) || !capable(CAP_SYS_ADMIN) ||
++	    lo->lo_number != 0 || !(file->f_mode & FMODE_READ) ||
++	    (file->f_mode & FMODE_WRITE) || !S_ISREG(file_inode(file)->i_mode) ||
++	    !sb_rdonly(file_inode(file)->i_sb) ||
++	    strcmp(file_inode(file)->i_sb->s_type->name, "ext4") ||
++	    !aria_mmc_is_sd_partition(file_inode(file)->i_sb->s_bdev) ||
++	    config->info.lo_flags != LO_FLAGS_READ_ONLY ||
++	    config->info.lo_offset || config->info.lo_sizelimit ||
++	    (config->block_size != 0 && config->block_size != SECTOR_SIZE &&
++	     config->block_size != 4096)) {
++		pr_warn_ratelimited("aria-sd-root: denied loop backing/configuration\n");
++		fput(file);
++		return -EPERM;
++	}
+ 	error = loop_check_backing_file(file);
+-	if (error)
++	if (error) {
++		fput(file);
+ 		return error;
++	}
+ 
+ 	is_loop = is_loop_device(file);
+ 
+@@ -1018,7 +1039,7 @@
+ 	error = loop_set_status_from_info(lo, &config->info);
+ 	if (error)
+ 		goto out_unlock;
+-	lo->lo_flags = config->info.lo_flags;
++	lo->lo_flags = config->info.lo_flags | LO_FLAGS_READ_ONLY;
+ 
+ 	if (!(file->f_mode & FMODE_WRITE) || !(mode & BLK_OPEN_WRITE) ||
+ 	    !file->f_op->write_iter)
+@@ -1050,13 +1071,7 @@
+ 	if (error)
+ 		goto out_unlock;
+ 
+-	/*
+-	 * We might switch to direct I/O mode for the loop device, write back
+-	 * all dirty data the page cache now that so that the individual I/O
+-	 * operations don't have to do that.
+-	 */
+-	vfs_fsync(file, 0);
+-
++	/* Backing mount and file are immutable, never trigger file fsync. */
+ 	loop_update_dio(lo);
+ 	loop_sysfs_init(lo);
+ 
+@@ -1486,6 +1501,10 @@
+ 	struct loop_device *lo = bdev->bd_disk->private_data;
+ 	void __user *argp = (void __user *) arg;
+ 	int err;
++
++	/* No change-fd, clear, capacity, flags, legacy setup or offset changes. */
++	if (cmd != LOOP_CONFIGURE && cmd != LOOP_GET_STATUS && cmd != LOOP_GET_STATUS64)
++		return -EPERM;
+ 
+ 	switch (cmd) {
+ 	case LOOP_SET_FD: {
+@@ -1647,6 +1666,9 @@
+ 	struct loop_device *lo = bdev->bd_disk->private_data;
+ 	int err;
+ 
++	if (cmd != LOOP_CONFIGURE && cmd != LOOP_GET_STATUS && cmd != LOOP_GET_STATUS64)
++		return -EPERM;
++
+ 	switch(cmd) {
+ 	case LOOP_SET_STATUS:
+ 		err = loop_set_status_compat(lo,
+@@ -1822,8 +1844,11 @@
+ 
+ 	blk_mq_start_request(rq);
+ 
+-	if (lo->lo_state != Lo_bound)
++	if (lo->lo_state != Lo_bound || lo->lo_number != 0 ||
++	    !(lo->lo_flags & LO_FLAGS_READ_ONLY) || req_op(rq) != REQ_OP_READ) {
++		pr_warn_ratelimited("aria-sd-root: denied non-read loop request\n");
+ 		return BLK_STS_IOERR;
++	}
+ 
+ 	switch (req_op(rq)) {
+ 	case REQ_OP_FLUSH:
+@@ -1969,6 +1994,9 @@
+ 	struct gendisk *disk;
+ 	int err;
+ 
++	if (!aria_mmc_storage_registered() || (i != -1 && i != 0))
++		return -EPERM;
++
+ 	err = -ENOMEM;
+ 	lo = kzalloc(sizeof(*lo), GFP_KERNEL);
+ 	if (!lo)
+@@ -1988,7 +2016,7 @@
+ 		if (err == -ENOSPC)
+ 			err = -EEXIST;
+ 	} else {
+-		err = idr_alloc(&loop_index_idr, lo, 0, 0, GFP_KERNEL);
++		err = idr_alloc(&loop_index_idr, lo, 0, 1, GFP_KERNEL);
+ 	}
+ 	mutex_unlock(&loop_ctl_mutex);
+ 	if (err < 0)
+@@ -2171,6 +2199,9 @@
+ static long loop_control_ioctl(struct file *file, unsigned int cmd,
+ 			       unsigned long parm)
+ {
++	if (!uid_eq(current_euid(), GLOBAL_ROOT_UID) || !capable(CAP_SYS_ADMIN) ||
++	    !aria_mmc_storage_registered() || cmd != LOOP_CTL_GET_FREE)
++		return -EPERM;
+ 	switch (cmd) {
+ 	case LOOP_CTL_ADD:
+ 		return loop_add(parm);

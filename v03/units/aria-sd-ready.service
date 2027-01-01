@@ -1,0 +1,8 @@
+[Unit]
+Description=Root-owned status of completed SD-backed systemd target
+DefaultDependencies=no
+After=aria-sd.target aria-sd-sshd.service
+[Service]
+Type=oneshot
+ExecStart=/bin/busybox sh -c 'umask 022; { printf "target "; /usr/bin/systemctl is-active aria-sd.target && printf "ssh " && /usr/bin/systemctl is-active aria-sd-sshd.service && printf "failed_units\\n" && /usr/bin/systemctl --failed --no-legend --plain; } > /run/aria-sd/ready.partial && /bin/busybox mv /run/aria-sd/ready.partial /run/aria-sd/ready'
+RemainAfterExit=yes

@@ -1,0 +1,7 @@
+[Unit]
+Description=ARIA v0.3 readonly SD-backed systemd proof
+DefaultDependencies=no
+Requires=aria-sd-proof.service aria-sd-sshd.service
+Wants=aria-sd-ready.service
+After=aria-sd-proof.service aria-sd-sshd.service
+AllowIsolate=yes

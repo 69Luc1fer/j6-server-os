@@ -1,6 +1,6 @@
 # Build and validation — QEMU only
 
-This source candidate documents an earlier experiment. The workflow below is for a **disposable PC-side virtual environment**, not a physical Galaxy J6. Do not flash, boot a phone with generated artifacts, modify a partition or apply an unreviewed kernel patch to a live system.
+This source candidate documents earlier experiments. The workflow below packages only the inherited v0.1 research snapshot and is for a **disposable PC-side virtual environment**, not a physical Galaxy J6. It does not package or boot v0.2 or v0.3; the latter are selected source-only reference snapshots. Do not attempt to adapt these commands into a physical procedure. Do not flash, boot a phone with generated artifacts, modify a partition or apply an unreviewed kernel patch to a live system.
 
 ## Prerequisites
 
@@ -55,3 +55,21 @@ The reviewed source-only candidate passes 18 tiny tests using synthetic, deliber
 The post-v0.1 packaging hardening does not modify the historical kernel patch or core runtime sources. The clean-base helper uses preflight checks and atomic replacement on a new quiescent disposable tree; never run it on a live system or a tree with nested mounts. The packer bounds payload including expanded hardlink aliases and permits only bounded zero padding following tar EOF. The build/pack/test tools reject generated output inside the source tree, and the test requires private generated workdir/files. These are safety checks, not a sandbox for hostile kernel or rootfs inputs. Independently review inputs and run in an isolated disposable PC-side environment.
 
 A full validation requires the independently reviewed inputs above and a separate laboratory run. Investigate mismatches instead of weakening the checks.
+
+## v0.2 and v0.3 source review only
+
+From the repository root, the independent source-scope and synthetic
+contract tests for the later selected milestones are:
+
+```sh
+python3 -B -m unittest discover -s tests -p 'test_v02_source.py'
+python3 -B -m unittest discover -s tests -p 'test_v03_source.py'
+```
+
+The 5 v0.2 checks and 18 v0.3 checks complement the 18 earlier packaging
+tests. They do not start services or QEMU, access a disk device or physical
+phone, configure loop devices or reboot the host. The new v0.3 model is
+an in-memory evaluator of hypothetical facts, not evidence collection.
+Reference runtime/kernel sources are included for inspection only.
+See [v0.2](../v02/README.md) and [v0.3](../v03/README.md) for the limits of
+the historical tests and the omissions in this source-only candidate.

@@ -13,12 +13,13 @@ The original independent project scripts, templates, source and documentation in
 - `src/` (the project's independent RAM initialization, return supervisor, status command, and systemd/SSH configuration templates)
 - `tools/` and `tests/`
 - `v02/` (selected independent fixture source, templates, and documentation, excluding separately supplied upstream components)
+- `v03/README.md`, `v03/kernel/README.md`, `v03/contract.py`, `v03/runtime/` and `v03/units/` (selected independent reference sources, QEMU-only adaptations, templates and synthetic review model; excluding the Linux-derived patches)
 
 This grant applies only to original project material for which Lucifer holds the applicable rights, and does not supersede upstream rights or preserved notices.
 
-## Linux-derived patch: GPL-2.0-only
+## Linux-derived patches: GPL-2.0-only
 
-`kernel/mmc-ro-plus-gate.patch` is Linux-derived material under [GPL-2.0-only](LICENSES/GPL-2.0-only.txt), with applicable upstream copyright and license notices retained. It is **not** MIT-licensed. Upstream Linux and Exynos 7870 Mainline contributors retain their own rights; see [kernel provenance](kernel/README.md).
+`kernel/mmc-ro-plus-gate.patch` is Linux-derived material under [GPL-2.0-only](LICENSES/GPL-2.0-only.txt), with applicable upstream copyright and license notices retained. It is **not** MIT-licensed. The historical `v03/kernel/base-mmc-ro-gate-ext4.patch` and `v03/kernel/sd-root-loop.patch` retain the same applicable GPL-2.0-only licensing and upstream notices; neither is MIT-licensed. Upstream Linux and Exynos 7870 Mainline contributors retain their own rights; see [kernel provenance](kernel/README.md) and [v0.3 patch lineage](v03/kernel/README.md).
 
 ## Package inventory and third-party references
 
